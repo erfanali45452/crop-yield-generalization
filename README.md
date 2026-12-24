@@ -1,61 +1,107 @@
-# How well do crop yield models travel across countries and years?
+# Evaluating Spatial and Temporal Generalization of Machine Learning Models for Crop Yield Prediction
 
-Seven regression models estimate crop yield using crop type, year, rainfall, pesticide use and temperature. The study asks how performance changes when a model encounters a new country, a later year, or both.
+![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB)
+![Experiments](https://img.shields.io/badge/Evaluation-spatial%20%26%20temporal-147D73)
+![Tests](https://img.shields.io/badge/Local%20tests-9%20passed-238636)
 
-[Original notebook](notebooks/Crop_Yield_Generalization.ipynb) · [Data guide](data/README.md) · [Evaluation code](evaluate.py) · [Historical scores](results/tables/historical.csv)
+A comparative machine learning study of national crop yield estimation under geographic and temporal distribution shift. Seven regressors and a training-only crop-mean baseline are evaluated using country and year holdouts, with an audit of repeated observations and sensitivity to data aggregation.
 
-## What the original experiments found
+**28,242 source rows · 101 countries · 10 crops · 13,130 unique country–crop–year keys**
 
-Random Forest achieved R² of **0.9020** on later years in familiar countries. Its score fell to **0.3312** on the three unseen countries across all years. Gradient Boosting led that geographic test at **0.6164**. The test populations differ, so the gap alone cannot isolate the effect of geography.
+[Research questions and protocol](docs/protocol.md) · [Data provenance](data/README.md) · [Reproduce](docs/reproduce.md) · [Related work](docs/related-work.md) · [Results notebook](notebooks/Research_Results.ipynb)
 
-![Historical test R² for seven models on three holdouts](results/figures/holdouts.svg)
+## Abstract
 
-| Experiment | Training observations | Test observations | Highest test R² |
-| --- | --- | --- | --- |
-| S1 · New countries and years | 96 countries through 2004 | Argentina, Brazil and Mexico from 2005 | XGBoost · 0.7154 |
-| S2 · Later years | 99 countries through 2004 | Same countries from 2005 | Random Forest · 0.9020 |
-| S3 · New countries | 98 other countries, all years | Argentina, Brazil and Mexico, all years | Gradient Boosting · 0.6164 |
+Crop yield models may encounter different climates, agricultural practices and crop distributions when deployed outside their training population. This study evaluates absolute national crop yield estimation (hg/ha) under three fixed transfer scenarios and five country-group folds. The primary analysis assigns one observation per country, crop and year; a raw-row sensitivity analysis retains the original weighting. On the aggregated panel, Gradient Boosting attained test R² of 0.831 under joint geographic and temporal shift and 0.853 on unseen countries across the full period. Bagging led temporal-only testing at 0.892. However, the crop-mean baseline outperformed every learned regressor in the raw-row S1 and S3 tests. The results indicate sensitivity to the observation unit and the importance of simple baselines. These are conditional yield estimates using supplied annual inputs, not verified pre-harvest forecasts.
 
-The original table contains 28,242 rows, 101 countries and 10 crops across 1990–2013, with 2003 absent. The chart and CSV use the final comparison in notebook cell 130. The CSV converts the S1 MAPE fraction to percent using the displayed precision. The archived notebook retains its original mixed-unit summaries. Avoid using those summaries for comparisons.
+## Research design
 
-### Where predictions missed
+| Scenario | Training set | Test set | Unique-key counts (train/test) |
+| --- | --- | --- | ---: |
+| S1 · Joint transfer | Other countries, 1990–2004 | Argentina, Brazil, Mexico, 2005–2013 | 7,517 / 225 |
+| S2 · Temporal transfer | Countries observed through 2004 | Same countries, 2005–2013 | 7,867 / 5,225 |
+| S3 · Geographic transfer | Other countries, 1990–2013 | Argentina, Brazil, Mexico, 1990–2013 | 12,555 / 575 |
+| Spatial folds | Four groups of countries | Remaining group, all years | Varies by fold |
 
-The original S1 XGBoost predictions had a mean absolute error of 8,663 hg/ha for paddy rice and 61,368 hg/ha for yams. Crop yields differ in scale, so compare percentage errors too. The corresponding mean absolute percentage errors were 18.6% and 64.9%.
+```mermaid
+flowchart LR
+    A[National crop panel] --> B[Validate schema and audit keys]
+    B --> C[Aggregate repeated records]
+    B --> D[Raw row sensitivity]
+    C --> E[Country and year holdouts]
+    D --> E
+    E --> F[Fit preprocessing on training data]
+    F --> G[Seven regressors and crop mean]
+    G --> H[Evaluate holdout errors]
+```
 
-<details>
-<summary>Inspect the original XGBoost predictions and residuals for S1</summary>
+Inputs: crop identity, year, annual rainfall, annual pesticide use and mean temperature. Country is reserved for grouping. Models: Linear Regression, Random Forest, Gradient Boosting, XGBoost, KNN, Decision Tree and Bagging Regressor. Categorical encoding and KNN feature scaling are fitted exclusively on training data.
 
-![Actual versus predicted yields](results/figures/predictions.png)
-![Residuals by predicted yield](results/figures/residuals.png)
+## Results
 
-</details>
+### Fixed holdouts
 
-## Run the revised evaluation
+![Test R² for seven regressors and a crop mean baseline, comparing aggregated and raw row analyses](results/figures/reproduced_holdouts.png)
 
-Use Python 3.12 from the repository root. Create a virtual environment with `python -m venv .venv` and activate it. On Windows PowerShell use `.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`.
+**Primary analysis (one observation per key):**
+
+| Model | S1 R² | S2 R² | S3 R² |
+| --- | ---: | ---: | ---: |
+| Crop mean baseline | 0.6588 | 0.5258 | 0.7701 |
+| Linear Regression | -0.4642 | 0.5692 | 0.1662 |
+| Random Forest | 0.6144 | 0.8913 | 0.4859 |
+| Gradient Boosting | **0.8305** | 0.7500 | **0.8533** |
+| XGBoost | 0.5875 | 0.8848 | 0.6552 |
+| KNN | 0.4651 | 0.6997 | 0.3673 |
+| Decision Tree | 0.0151 | 0.8414 | -0.0526 |
+| Bagging Regressor | 0.6110 | **0.8915** | 0.4745 |
+
+The S1 and S3 Gradient Boosting MAEs were 22,127 and 18,974 hg/ha, respectively. The S2 Bagging MAE was 14,634 hg/ha. All metrics, including MAPE in percent, are available in the [complete tables](results/README.md).
+
+### Geographic robustness
+
+![Individual test R² scores and means across five spatial folds](results/figures/spatial_folds.png)
+
+Gradient Boosting achieved a mean R² of 0.640 (fold standard deviation 0.108), compared with 0.519 (0.049) for the crop-mean baseline. This descriptive comparison helps contextualize the favorable three-country result. It does not establish statistically significant superiority.
+
+### Observation policy matters
+
+The matched public input contains 2,310 exact duplicates and 3,837 repeated country–crop–year keys. On the unaggregated rows, the training-only crop-mean baseline achieved S1 R² of 0.791 and S3 R² of 0.804, exceeding all seven learned regressors in those tests. KNN scaling and the aggregate unit also change model comparisons. This is evidence of sensitivity to dataset structure, not proof that the aggregation represents true national weather exposure.
+
+## Reproduction
+
+Use Python 3.12, then follow the [environment setup and reproduction guide](docs/reproduce.md). Obtain the separately distributed [input CSV](data/README.md) before running.
 
 ```bash
 python -m pip install -r requirements.txt
 python -m unittest discover -s tests -v
+python evaluate.py data/yield_df.csv --folds 5 --ablations --output results/runs/aggregate
+python evaluate.py data/yield_df.csv --policy raw --output results/runs/raw
+python scripts/summarize.py
 ```
 
-The tests use synthetic data. To run the study, supply [the input CSV](data/README.md) and run
+The recorded rerun uses a public mirror with a matching schema, row counts and original split sizes. All 18 non-KNN historical R² values agree within 0.000001 on raw rows. The original author's local CSV checksum is not available. See the [input audit and SHA-256](data/README.md) and published run manifests.
 
-```bash
-python evaluate.py data/yield_df.csv --folds 5
+## Repository structure
+
+```text
+data/                 Dataset acquisition, schema and provenance
+docs/                 Protocol, related work and reproduction guide
+notebooks/            Original archive and revised results walkthrough
+src/crop_yield/       Data validation, models, evaluation and metrics
+scripts/              Reproducible analysis figures and tables
+results/              Recorded metrics, run manifests and figures
+tests/                Validation, leakage checks and synthetic model tests
+evaluate.py           Command-line experiment runner
+requirements.txt      Pinned direct dependencies
 ```
 
-Each run replaces `results/runs/scores.csv`. Omit `--folds 5` to run only S1–S3. The optional folds hold out each country once across the full period. They measure geographic transfer separately from the three fixed scenarios.
+Nine local tests passed. The original notebook is archived unchanged and retains its original mixed-unit MAPE summaries and Colab paths. Use the revised results for new analysis. No raw input or individual prediction records are redistributed.
 
-## How the revised analysis works
+## Related work and limitations
 
-1. Validate the input and reduce repeated records to one observation per country, crop and year. The [data guide](data/README.md) explains the temperature assumption.
-2. Split before preprocessing. Use country only for grouping. Fit crop encoding on training data and standardize numeric features for KNN using training statistics.
-3. Fit all seven models separately in each split. Report R², MAE, MSE, RMSE and MAPE. MAPE excludes zero targets and records the denominator as `mape_n`. MAE and RMSE use hg/ha.
-4. Keep the three-country S3 definition fixed. The earlier exploratory five-country run in the Colab notebook is excluded from the historical comparison.
+Structured validation is motivated by [Roberts et al. (2017)](https://doi.org/10.1111/ecog.02881). Work using the same named crop panel has examined yield anomalies and ensemble uncertainty ([Stracqualursi, 2026](https://doi.org/10.1007/s13253-026-00743-8)) and temporal prediction with lagged yield and climate analysis ([Gill et al., 2026](https://doi.org/10.3390/world7070111)). See [research positioning](docs/related-work.md); novelty has not been established by a systematic literature review.
 
-**Verification status** — The revised pipeline has passed synthetic tests. Its results on the original data remain unverified. Aggregation and scaling can change scores. The original Colab notebook is an archive and uses local Colab paths and optional Google Sheets integrations.
+The study is exploratory. Annual inputs can be available only after harvest. The temperature aggregation is provisional, and fixed test populations differ across scenarios. Future work includes matched geographic and temporal comparisons, more year cutoffs, stronger baselines, external validation, and uncertainty assessment. See the [research protocol](docs/protocol.md) for submission prerequisites.
 
-## Interpretation limits
-
-The annual inputs may only be available after harvest. These experiments assess yield estimation with supplied covariates. Pre-harvest forecasting would require dated inputs available by the prediction deadline. The three fixed test countries also limit claims about worldwide transfer. Compare the additional spatial folds and investigate country-level errors before selecting a model.
+**Status:** undergraduate research implementation and reproducible independent analysis; not a peer-reviewed paper. Cite the repository URL and commit when reusing results. Confirm attribution and licensing with project contributors before redistribution.

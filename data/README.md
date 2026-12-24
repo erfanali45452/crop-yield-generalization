@@ -1,25 +1,43 @@
-# Input data
+# Dataset access and provenance
 
-Place the combined file at `data/yield_df.csv`. The original notebook loads four earlier files into the same variable before replacing it with this combined table. The revised script only needs the combined CSV.
+## Obtain the data
 
-| Required column | Meaning |
-| --- | --- |
-| Area | Country name, including Argentina, Brazil and Mexico |
-| Item | Crop name |
-| Year | Integer year from 1990 to 2013 |
-| hg/ha_yield | Yield in hectograms per hectare |
-| average_rain_fall_mm_per_year | Annual rainfall in millimetres |
-| pesticides_tonnes | Pesticide use in tonnes |
-| avg_temp | Temperature in degrees Celsius |
+Download the combined file `yield_df.csv` from [Crop Yield Prediction Dataset (Patel)](https://www.kaggle.com/datasets/patelris/crop-yield-prediction-dataset) and place it in this directory. Review the publisher's license before redistribution. The data is excluded from version control. The earlier component CSVs are unnecessary for running the evaluation.
 
-The script ignores extra columns, including the exported index. Missing values, non-finite numbers and conflicting yields, rainfall or pesticide totals within a country–crop–year stop the run.
+| Column | Description | Units |
+| --- | --- | --- |
+| Area | Country name | Categorical |
+| Item | Crop type | Categorical |
+| Year | Observation year (1990–2013) | Calendar year |
+| hg/ha_yield | National crop yield | hg/ha |
+| average_rain_fall_mm_per_year | Average annual rainfall | mm/year |
+| pesticides_tonnes | Annual pesticide use | tonnes |
+| avg_temp | Temperature | °C |
 
-## Repeated observations
+The evaluation checks required fields, finite values, year range and nonnegative yield, rainfall and pesticide totals. The primary aggregation rejects contradictory yield, rain or pesticide values in a country–crop–year group. Extra fields (including an exported index) are ignored.
 
-Notebook cell 56 shows 11 rows for Brazilian maize in 2009. All share yield 37,145 hg/ha. Several temperatures repeat. Counting every row gives some national yields more weight.
+## Independent reproduction input
 
-The revised script removes identical records on the seven fields and averages the remaining distinct temperatures within each key. This is a provisional sensitivity analysis. Equal temperatures may come from different locations. Check the raw weather records and station coverage before treating the mean as a national estimate.
+The original notebook did not include the CSV or a dataset citation. The likely source is Patel's Kaggle dataset: a published study [identifies the same file and characteristics](https://doi.org/10.1007/s13253-026-00743-8).
 
-## Provenance
+The rerun used a [public mirror of yield_df.csv](https://github.com/kdeeey/cropai/blob/2e46a12ebff9a289390a1117609de22d6d1174b5/data/yield_df.csv) (Git blob `64134d5a27e6c158636518fd0f19d116c8935e5a`).
 
-The repository does not provide the original CSV, its release identifier, upstream merge procedure or redistribution terms. Record the source URL, version, license and file checksum before publishing a replication. Local CSVs are ignored by Git.
+SHA-256
+
+```
+26d55ee38999672b6fcb73dbe0b18d8b80f669494a5ccb02e11cf38d1e88fb1a
+```
+
+The copy matches the original notebook's schema, 28,242 rows, 101 countries, ten crops, 23 calendar years (2003 absent) and all three original train/test row counts. This is strong compatibility evidence; the original author's local file checksum remains unknown.
+
+## Observation audit
+
+| Statistic | Count |
+| --- | ---: |
+| Source rows | 28,242 |
+| Exact duplicates on the seven scientific fields | 2,310 |
+| Unique country–crop–year keys | 13,130 |
+| Repeated keys | 3,837 |
+| Maximum rows for a key | 22 |
+
+The primary policy removes exact duplicate rows, then averages the remaining distinct temperatures within each key. This assigns equal weight to distinct observed temperatures, not to known locations. It is a provisional aggregation and does not establish a representative national mean. The raw sensitivity run keeps every source row. See the [protocol](../docs/protocol.md).

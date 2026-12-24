@@ -25,3 +25,7 @@ Thumbs.db
 # Temporary files
 *.tmp
 *.log
+
+# Local research inputs and generated runs
+/data/*.csv
+/results/runs/
